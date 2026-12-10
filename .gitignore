@@ -2,6 +2,7 @@
 /data/
 /starter_kit/
 /outputs/
+/iter-1/
 *.safetensors
 *.pt
 

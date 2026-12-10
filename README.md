@@ -10,6 +10,8 @@ Rules, data, and standings were checked on **10 December 2026**.
 
 Clone this repository and open [AfriGuard-RTX4060-Experiment-1.ipynb](AfriGuard-RTX4060-Experiment-1.ipynb) from the cloned directory. Extract the [official Development ZIP](https://www.codabench.org/datasets/download/id/1114551/) into `data/development/` and the [official starting kit ZIP](https://www.codabench.org/datasets/download/id/1114552/) into `starter_kit/`. These directories and `outputs/` are local to each machine. The notebook starts in `smoke` mode for the first CUDA run.
 
+Run `smoke`, then `baseline`, then `pilot`. Keep the 384-token input budget if inference fits. The notebook compares the native template's default with explicitly disabled thinking on a shared Train holdout. Check `template-check.csv` for invalid replies and token-limit hits, and `category-by-intent.csv` and `category-confusions.csv` for Task B errors. It also reports Task A errors by language and a combined score for settings evaluated on both tasks. The [experiment plan](EXPERIMENT-PLAN.md) records the criteria for advancing a checkpoint and the controlled follow-up runs.
+
 ## Local files
 
 | Path | Contents |
