@@ -1,0 +1,16 @@
+# Official downloads and experiment artifacts live on each machine.
+/data/
+/starter_kit/
+/outputs/
+*.safetensors
+*.pt
+
+# Local configuration and Python or Jupyter state.
+/.agents/
+/.aws/
+/.codex/
+/.venv/
+.env
+.env.*
+__pycache__/
+.ipynb_checkpoints/
