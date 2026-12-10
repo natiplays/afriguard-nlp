@@ -8,7 +8,44 @@ Rules, data, and standings were checked on **10 December 2026**.
 
 ## Running Experiment 1 on the RTX 4060 laptop
 
-Clone this repository and open [AfriGuard-RTX4060-Experiment-1.ipynb](AfriGuard-RTX4060-Experiment-1.ipynb) from the cloned directory. Extract the [official Development ZIP](https://www.codabench.org/datasets/download/id/1114551/) into `data/development/` and the [official starting kit ZIP](https://www.codabench.org/datasets/download/id/1114552/) into `starter_kit/`. These directories and `outputs/` are local to each machine. The notebook starts in `smoke` mode for the first CUDA run.
+Clone or pull this repository on the RTX laptop, then follow the data setup below from the repository root. Open [AfriGuard-RTX4060-Experiment-1.ipynb](AfriGuard-RTX4060-Experiment-1.ipynb) from that same directory. It starts in `smoke` mode for the first CUDA run.
+
+### Download the competition data
+
+Download both archives directly from Codabench on each machine. GitHub syncs the notebook and documentation, while `data/`, `starter_kit/`, and `outputs/` stay local.
+
+| Codabench download | Extract into |
+|---|---|
+| [Development ZIP](https://www.codabench.org/datasets/download/id/1114551/) | `data/development/` |
+| [Starting kit ZIP](https://www.codabench.org/datasets/download/id/1114552/) | `starter_kit/` |
+
+On Linux or WSL, run this from the repository root. It downloads both ZIPs, extracts them into the paths the notebook expects, and checks the result. Existing files are preserved.
+
+```bash
+(
+  set -e
+  afriguard_downloads=$(mktemp -d)
+  trap 'rm -rf -- "$afriguard_downloads"' EXIT
+
+  curl -fL --retry 2 https://www.codabench.org/datasets/download/id/1114551/ \
+    -o "$afriguard_downloads/public_data_dev.zip"
+  curl -fL --retry 2 https://www.codabench.org/datasets/download/id/1114552/ \
+    -o "$afriguard_downloads/starting_kit.zip"
+
+  mkdir -p data/development starter_kit
+  unzip -nq "$afriguard_downloads/public_data_dev.zip" -d data/development
+  unzip -nq "$afriguard_downloads/starting_kit.zip" -d starter_kit
+
+  test -s data/development/task_a_safety/multilingual/train.csv
+  test -s data/development/task_b_category/multilingual/dev.csv
+  test -s starter_kit/score_local.py
+  printf 'AfriGuard development data and starter kit are ready.\n'
+)
+```
+
+If you download through a browser, place the task folders directly under `data/development/`. The notebook should see `data/development/task_b_category/multilingual/dev.csv` and `starter_kit/score_local.py`. These downloads are enough to run Experiment 1.
+
+### Run the notebook
 
 Run `smoke`, then `baseline`, then `pilot`. Keep the 384-token input budget if inference fits. The notebook compares the native template's default with explicitly disabled thinking on a shared Train holdout. Check `template-check.csv` for invalid replies and token-limit hits, and `category-by-intent.csv` and `category-confusions.csv` for Task B errors. It also reports Task A errors by language and a combined score for settings evaluated on both tasks. The [experiment plan](EXPERIMENT-PLAN.md) records the criteria for advancing a checkpoint and the controlled follow-up runs.
 
@@ -21,7 +58,7 @@ Run `smoke`, then `baseline`, then `pilot`. Keep the 384-token input budget if i
 | [data/development/starter_notebook.ipynb](data/development/starter_notebook.ipynb) | The organizer's original notebook bundled with the development data |
 | [starter_kit/](starter_kit/) | The organizer's submission builder, validator, local scorer, label metadata, examples, and README |
 
-Both official ZIPs were downloaded and extracted. Each task has ten language folders and one `multilingual` folder. Each folder has `train.csv`, `dev.csv`, and `sample_submission.csv`. The multilingual CSVs aggregate the ten language files, so choose one representation when loading data. The final Test data was pending as of 10 December. When the organizers release it, extract it under `data/test/` so the task folders sit directly below that directory. [Official development data ZIP](https://www.codabench.org/datasets/download/id/1114551/) · [Official starting kit ZIP](https://www.codabench.org/datasets/download/id/1114552/) · [Codabench files and phases](https://www.codabench.org/competitions/18627/)
+Each task has ten language folders and one `multilingual` folder. Each folder has `train.csv`, `dev.csv`, and `sample_submission.csv`. The multilingual CSVs aggregate the ten language files, so choose one representation when loading data. The final Test data was pending as of 10 December. When the organizers release it, extract it under `data/test/` so the task folders sit directly below that directory. [Codabench files and phases](https://www.codabench.org/competitions/18627/)
 
 ## Tasks and allowed inputs
 
