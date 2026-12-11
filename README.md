@@ -100,6 +100,17 @@ python run_experiment.py --mode smoke --gpus 0 1 --inference-only --weights bf16
 
 `quoted` asks for the same category names. `quoted-id` keeps the quoted format and asks for the official numeric Task B IDs. Both produce the same canonical label format in prediction files. When using an alternate style in baseline or pilot, pass the same style to both. Compare invalid counts as well as scores before choosing a format.
 
+### Run the full BF16 baseline
+
+Once a quoted BF16 smoke run returns valid labels, evaluate the same configuration on all 1,200 development prompts. If you used a custom `--output-dir` during smoke, pass it again to reuse the pinned model revisions.
+
+```bash
+python run_experiment.py --mode baseline --gpus 0 1 --weights bf16 \
+  --max-new-tokens 64 --prompt-style quoted
+```
+
+Compare the two checkpoints on Task B using `summary.csv` and `paired-comparison.csv`. The QLoRA pilot uses NF4 weights and evaluates its own NF4 baseline for the matched comparison.
+
 #### If pip runs out of disk space
 
 Check the free space on the repository, home, and temporary filesystems. A Jupyter server may already ship a CUDA-enabled PyTorch build in its base environment. Check the base interpreter before downloading another copy.

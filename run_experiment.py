@@ -81,7 +81,7 @@ def main():
     parser.add_argument("--inference-only", action="store_true",
                         help="skip adapter training in smoke mode")
     parser.add_argument("--weights", choices=("nf4", "bf16"), default="nf4",
-                        help="BF16 loads unquantized weights for inference-only smoke")
+                        help="BF16 loads unquantized weights for baseline or inference-only smoke")
     parser.add_argument("--prompt-style", choices=("original", "quoted", "quoted-id"), default="original",
                         help="classify quoted text in a single user message, optionally with Task B IDs")
     parser.add_argument("--max-new-tokens", type=int,
@@ -92,8 +92,8 @@ def main():
         parser.error("--gpus requires one or two distinct, nonnegative CUDA indices")
     if args.inference_only and args.mode != "smoke":
         parser.error("--inference-only requires --mode smoke")
-    if args.weights == "bf16" and not args.inference_only:
-        parser.error("--weights bf16 requires --mode smoke --inference-only")
+    if args.weights == "bf16" and args.mode != "baseline" and not args.inference_only:
+        parser.error("--weights bf16 requires --mode baseline or --mode smoke --inference-only")
     if args.max_new_tokens is not None and args.max_new_tokens < 1:
         parser.error("--max-new-tokens must be positive")
 
