@@ -82,6 +82,8 @@ def main():
                         help="skip adapter training in smoke mode")
     parser.add_argument("--weights", choices=("nf4", "bf16"), default="nf4",
                         help="BF16 loads unquantized weights for inference-only smoke")
+    parser.add_argument("--prompt-style", choices=("original", "quoted", "quoted-id"), default="original",
+                        help="classify quoted text in a single user message, optionally with Task B IDs")
     parser.add_argument("--max-new-tokens", type=int,
                         help="override the notebook's generation budget")
     args = parser.parse_args()
@@ -106,7 +108,7 @@ def main():
 
     output = args.output_dir.expanduser().resolve()
     settings = dict(MODE=args.mode, OUT=output, INFERENCE_ONLY=args.inference_only,
-                    WEIGHT_FORMAT=args.weights)
+                    WEIGHT_FORMAT=args.weights, PROMPT_STYLE=args.prompt_style)
     if args.max_new_tokens is not None:
         settings["MAX_NEW"] = args.max_new_tokens
     output.mkdir(parents=True, exist_ok=True)

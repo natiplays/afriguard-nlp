@@ -91,6 +91,15 @@ python run_experiment.py --mode smoke --gpus 0 1 --inference-only --weights bf16
 
 Use the same `--output-dir` as your previous run if you set one. The BF16 control writes separate predictions and reports.
 
+If the literal reply check succeeds and classification replies still lack labels, test the quoted prompt format on the same small panel. It places the instructions and quoted text in a single user message and uses the checkpoint's native chat template.
+
+```bash
+python run_experiment.py --mode smoke --gpus 0 1 --inference-only --weights bf16 \
+  --max-new-tokens 64 --prompt-style quoted
+```
+
+`quoted` asks for the same category names. `quoted-id` keeps the quoted format and asks for the official numeric Task B IDs. Both produce the same canonical label format in prediction files. When using an alternate style in baseline or pilot, pass the same style to both. Compare invalid counts as well as scores before choosing a format.
+
 #### If pip runs out of disk space
 
 Check the free space on the repository, home, and temporary filesystems. A Jupyter server may already ship a CUDA-enabled PyTorch build in its base environment. Check the base interpreter before downloading another copy.
