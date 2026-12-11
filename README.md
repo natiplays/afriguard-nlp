@@ -73,6 +73,30 @@ python run_experiment.py --mode pilot --gpus 0 1
 
 Reports are written under `outputs/afriguard-exp1/reports/<mode>/`. Keep the output directory between runs so the pilot can reuse baseline predictions and interrupted runs can resume from saved predictions or optimizer steps. Use `--gpus 0` to run both checkpoints sequentially on one card, or `--output-dir PATH` for an independent output directory. GPU indices are relative to the GPUs visible to PyTorch. Keep the runner and notebook in separate output directories if you use both at the same time.
 
+#### If pip runs out of disk space
+
+Check the free space on the repository, home, and temporary filesystems. A Jupyter server may already ship a CUDA-enabled PyTorch build in its base environment. Check the base interpreter before downloading another copy.
+
+```bash
+df -h "$PWD" "$HOME" /tmp
+/opt/conda/bin/python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available(), torch.cuda.device_count())'
+```
+
+The second command applies to Jupyter images with Python at `/opt/conda/bin/python`. If it reports CUDA 12.x or 13.0, `True`, and two GPUs, you can try reusing that build. Choose a writable filesystem with roughly 30 GB free for the environment, temporary files, and the two original model checkpoints. Change `AFRIGUARD_STORAGE` to a larger mounted volume if your home filesystem is short on space.
+
+```bash
+export AFRIGUARD_STORAGE="$HOME/.afriguard-storage"
+export TMPDIR="$AFRIGUARD_STORAGE/tmp"
+export HF_HOME="$AFRIGUARD_STORAGE/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+/opt/conda/bin/python -m venv --system-site-packages "$AFRIGUARD_STORAGE/venv"
+source "$AFRIGUARD_STORAGE/venv/bin/activate"
+python -m pip install --no-cache-dir -r requirements-experiment.txt &&
+python run_experiment.py --mode smoke --gpus 0 1 --output-dir "$AFRIGUARD_STORAGE/outputs"
+```
+
+If there is no compatible base PyTorch build, create the environment on the larger filesystem with `python3.11 -m venv "$AFRIGUARD_STORAGE/venv"` and install the appropriate CUDA wheel before running the requirements install. For example, if `nvidia-smi` reports CUDA 12.6 or newer, PyTorch 2.10.0 has a CUDA 12.6 build available with `python -m pip install --no-cache-dir torch==2.10.0 --index-url https://download.pytorch.org/whl/cu126`. The pinned bitsandbytes release has CUDA 12.6 wheels for the RTX 3090. Use the same output directory for baseline and pilot. [PyTorch wheel commands](https://pytorch.org/get-started/previous-versions/) · [bitsandbytes CUDA support](https://huggingface.co/docs/bitsandbytes/v0.49.2/en/installation)
+
 ### Run in Jupyter on one GPU
 
 Open [AfriGuard-RTX4060-Experiment-1.ipynb](AfriGuard-RTX4060-Experiment-1.ipynb) from the repository root. It starts in `smoke` mode and uses `GPU_INDEX = 0` by default.
