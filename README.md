@@ -83,6 +83,14 @@ python run_experiment.py --mode smoke --gpus 0 1 --inference-only --max-new-toke
 
 Compare `summary.csv` for invalid counts and `template-check.csv` for replies that hit the token limit before EOS. The files named `*-base-*.csv` contain the generated replies for local inspection. If a longer budget leaves most outputs invalid, inspect whether they are explanations, unexpected label spellings, or empty replies before starting a full baseline.
 
+On a dual RTX 3090 server, the next control is a repeat with the original BF16 weights. It uses the same pinned checkpoints, prompts, and token budget as the NF4 run. It also checks whether each checkpoint can produce a simple one-word reply with the generation cache enabled and disabled. Compare the two `summary.csv` files and the literal reply check in the terminal. [Transformers quantization guide](https://huggingface.co/docs/transformers/v5.5.4/en/quantization/bitsandbytes)
+
+```bash
+python run_experiment.py --mode smoke --gpus 0 1 --inference-only --weights bf16 --max-new-tokens 64
+```
+
+Use the same `--output-dir` as your previous run if you set one. The BF16 control writes separate predictions and reports.
+
 #### If pip runs out of disk space
 
 Check the free space on the repository, home, and temporary filesystems. A Jupyter server may already ship a CUDA-enabled PyTorch build in its base environment. Check the base interpreter before downloading another copy.

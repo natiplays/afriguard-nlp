@@ -80,6 +80,8 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--inference-only", action="store_true",
                         help="skip adapter training in smoke mode")
+    parser.add_argument("--weights", choices=("nf4", "bf16"), default="nf4",
+                        help="BF16 loads unquantized weights for inference-only smoke")
     parser.add_argument("--max-new-tokens", type=int,
                         help="override the notebook's generation budget")
     args = parser.parse_args()
@@ -88,6 +90,8 @@ def main():
         parser.error("--gpus requires one or two distinct, nonnegative CUDA indices")
     if args.inference_only and args.mode != "smoke":
         parser.error("--inference-only requires --mode smoke")
+    if args.weights == "bf16" and not args.inference_only:
+        parser.error("--weights bf16 requires --mode smoke --inference-only")
     if args.max_new_tokens is not None and args.max_new_tokens < 1:
         parser.error("--max-new-tokens must be positive")
 
@@ -101,7 +105,8 @@ def main():
                      "Check nvidia-smi, the PyTorch CUDA build, and CUDA_VISIBLE_DEVICES.")
 
     output = args.output_dir.expanduser().resolve()
-    settings = dict(MODE=args.mode, OUT=output, INFERENCE_ONLY=args.inference_only)
+    settings = dict(MODE=args.mode, OUT=output, INFERENCE_ONLY=args.inference_only,
+                    WEIGHT_FORMAT=args.weights)
     if args.max_new_tokens is not None:
         settings["MAX_NEW"] = args.max_new_tokens
     output.mkdir(parents=True, exist_ok=True)
