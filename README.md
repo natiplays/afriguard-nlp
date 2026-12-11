@@ -6,9 +6,9 @@ AfriGuard is an online machine-learning competition at the 8th Workshop on Afric
 
 Rules, data, and standings were checked on **10 December 2026**.
 
-## Running Experiment 1 on the RTX 4060 laptop
+## Running Experiment 1
 
-Clone or pull this repository on the RTX laptop, then follow the data setup below from the repository root. Open [AfriGuard-RTX4060-Experiment-1.ipynb](AfriGuard-RTX4060-Experiment-1.ipynb) from that same directory. It starts in `smoke` mode for the first CUDA run.
+Clone or pull this repository on the machine that will run the experiment, then follow the data setup from the repository root. The same experiment can run in Jupyter on one GPU or from a terminal on two GPUs.
 
 ### Download the competition data
 
@@ -45,7 +45,37 @@ On Linux or WSL, run this from the repository root. It downloads both ZIPs, extr
 
 If you download through a browser, place the task folders directly under `data/development/`. The notebook should see `data/development/task_b_category/multilingual/dev.csv` and `starter_kit/score_local.py`. These downloads are enough to run Experiment 1.
 
-### Run the notebook
+### Run on a dual RTX 3090 server
+
+Each RTX 3090 has 24 GB of VRAM. The headless runner starts two independent processes and runs one checkpoint on each card. The checkpoints use the same data, 384-token input budget, and 4-bit training recipe as the notebook. The runner generates the same paired report after both processes finish. [NVIDIA RTX 3090 specifications](https://www.nvidia.com/en-us/geforce/graphics-cards/30-series/rtx-3090-3090ti/)
+
+Clone or pull the repository on the Linux server and run the download block above. From the repository root, create a Python 3.11 environment and check that the NVIDIA driver sees both GPUs.
+
+```bash
+nvidia-smi -L
+python3.11 -m venv .venv
+source .venv/bin/activate
+```
+
+Use the PyTorch installer to choose a CUDA-enabled build supported by the server's NVIDIA driver. Run its install command inside the environment, then install the experiment requirements. [PyTorch install selector](https://pytorch.org/get-started/locally/)
+
+```bash
+python -m pip install -r requirements-experiment.txt
+python run_experiment.py --mode smoke --gpus 0 1
+```
+
+Smoke runs one real adapter update and a small evaluation on each GPU. After it succeeds, run the full baseline and then the matched training pilot.
+
+```bash
+python run_experiment.py --mode baseline --gpus 0 1
+python run_experiment.py --mode pilot --gpus 0 1
+```
+
+Reports are written under `outputs/afriguard-exp1/reports/<mode>/`. Keep the output directory between runs so the pilot can reuse baseline predictions and interrupted runs can resume from saved predictions or optimizer steps. Use `--gpus 0` to run both checkpoints sequentially on one card, or `--output-dir PATH` for an independent output directory. GPU indices are relative to the GPUs visible to PyTorch. Keep the runner and notebook in separate output directories if you use both at the same time.
+
+### Run in Jupyter on one GPU
+
+Open [AfriGuard-RTX4060-Experiment-1.ipynb](AfriGuard-RTX4060-Experiment-1.ipynb) from the repository root. It starts in `smoke` mode and uses `GPU_INDEX = 0` by default.
 
 Run `smoke`, then `baseline`, then `pilot`. Keep the 384-token input budget if inference fits. The notebook compares the native template's default with explicitly disabled thinking on a shared Train holdout. Check `template-check.csv` for invalid replies and token-limit hits, and `category-by-intent.csv` and `category-confusions.csv` for Task B errors. It also reports Task A errors by language and a combined score for settings evaluated on both tasks. The [experiment plan](EXPERIMENT-PLAN.md) records the criteria for advancing a checkpoint and the controlled follow-up runs.
 

@@ -1,0 +1,9 @@
+# Install CUDA-enabled PyTorch for your NVIDIA driver before these packages.
+transformers==5.5.4
+peft==0.19.1
+bitsandbytes==0.49.2
+accelerate>=1.5,<2
+pandas>=2.2,<4
+scikit-learn>=1.4,<2
+tqdm>=4.66
+ipython>=8
