@@ -97,6 +97,20 @@ python run_experiment.py --mode smoke --gpus 0 1 --output-dir "$AFRIGUARD_STORAG
 
 If there is no compatible base PyTorch build, create the environment on the larger filesystem with `python3.11 -m venv "$AFRIGUARD_STORAGE/venv"` and install the appropriate CUDA wheel before running the requirements install. For example, if `nvidia-smi` reports CUDA 12.6 or newer, PyTorch 2.10.0 has a CUDA 12.6 build available with `python -m pip install --no-cache-dir torch==2.10.0 --index-url https://download.pytorch.org/whl/cu126`. The pinned bitsandbytes release has CUDA 12.6 wheels for the RTX 3090. Use the same output directory for baseline and pilot. [PyTorch wheel commands](https://pytorch.org/get-started/previous-versions/) · [bitsandbytes CUDA support](https://huggingface.co/docs/bitsandbytes/v0.49.2/en/installation)
 
+#### If importing SQLite reports `CXXABI_1.3.15`
+
+Some Jupyter images load the system C++ runtime when Conda's SQLite imports ICU. With the experiment environment active, try prioritizing the Conda library directory for this run. The import check runs before either model loads. The subshell confines the library search change to the check and the experiment. [Same SQLite import error and library-path workaround](https://github.com/vllm-project/vllm/issues/36530)
+
+```bash
+(
+  export LD_LIBRARY_PATH="/opt/conda/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  python -c 'import sqlite3, torch; print("SQLite", sqlite3.sqlite_version, "GPUs", torch.cuda.device_count())' &&
+  python run_experiment.py --mode smoke --gpus 0 1 --output-dir "$AFRIGUARD_STORAGE/outputs"
+)
+```
+
+If the import check succeeds, use the same subshell for baseline and pilot. If it still reports the ABI error, check whether `/opt/conda/lib/libstdc++.so.6` exports `CXXABI_1.3.15` with `strings /opt/conda/lib/libstdc++.so.6 | grep -Fx CXXABI_1.3.15`. If that symbol is missing, the Jupyter image needs a compatible C++ runtime. [Matching PyTorch image issue](https://github.com/pytorch/pytorch/issues/171128)
+
 ### Run in Jupyter on one GPU
 
 Open [AfriGuard-RTX4060-Experiment-1.ipynb](AfriGuard-RTX4060-Experiment-1.ipynb) from the repository root. It starts in `smoke` mode and uses `GPU_INDEX = 0` by default.
