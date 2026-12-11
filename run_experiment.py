@@ -28,18 +28,18 @@ def execute(cells, context, *names):
         exec(code, context)
 
 
-def prepare(cells, mode, output):
+def prepare(cells, settings):
     context = {}
     execute(cells, context, "config")
-    context.update(MODE=mode, OUT=output)
+    context.update(settings)
     execute(cells, context, "data-functions", "prepare")
     return context
 
 
-def run_worker(name, gpu, mode, output):
+def run_worker(name, gpu, settings):
     print(f"{name} assigned to cuda:{gpu}", flush=True)
     cells = read_cells()
-    context = prepare(cells, mode, output)
+    context = prepare(cells, settings)
     context["GPU_INDEX"] = gpu
     execute(cells, context, "revisions", *GPU_CELLS)
     runs, diagnostics, specs = context["run_models"]([name])
@@ -48,9 +48,9 @@ def run_worker(name, gpu, mode, output):
     return runs, diagnostics, specs
 
 
-def run_experiment(mode, gpus, output):
+def run_experiment(gpus, settings):
     cells = read_cells()
-    context = prepare(cells, mode, output)
+    context = prepare(cells, settings)
     execute(cells, context, "manifests", "revisions")
     if len(gpus) == 1:
         context["GPU_INDEX"] = gpus[0]
@@ -60,7 +60,7 @@ def run_experiment(mode, gpus, output):
         # Start a fresh interpreter per worker so each selects CUDA independently.
         with ProcessPoolExecutor(max_workers=2, mp_context=multiprocessing.get_context("spawn")) as pool:
             jobs = [
-                pool.submit(run_worker, name, gpu, mode, output)
+                pool.submit(run_worker, name, gpu, settings)
                 for name, gpu in zip(context["MODELS"], gpus, strict=True)
             ]
             for job in jobs:
@@ -78,10 +78,18 @@ def main():
     parser.add_argument("--gpus", type=int, nargs="+", default=[0], metavar="CUDA_INDEX",
                         help="one GPU for serial runs or two distinct GPUs for parallel runs")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--inference-only", action="store_true",
+                        help="skip adapter training in smoke mode")
+    parser.add_argument("--max-new-tokens", type=int,
+                        help="override the notebook's generation budget")
     args = parser.parse_args()
     gpus = args.gpus
     if len(gpus) > 2 or len(set(gpus)) != len(gpus) or min(gpus) < 0:
         parser.error("--gpus requires one or two distinct, nonnegative CUDA indices")
+    if args.inference_only and args.mode != "smoke":
+        parser.error("--inference-only requires --mode smoke")
+    if args.max_new_tokens is not None and args.max_new_tokens < 1:
+        parser.error("--max-new-tokens must be positive")
 
     try:
         import torch
@@ -93,6 +101,9 @@ def main():
                      "Check nvidia-smi, the PyTorch CUDA build, and CUDA_VISIBLE_DEVICES.")
 
     output = args.output_dir.expanduser().resolve()
+    settings = dict(MODE=args.mode, OUT=output, INFERENCE_ONLY=args.inference_only)
+    if args.max_new_tokens is not None:
+        settings["MAX_NEW"] = args.max_new_tokens
     output.mkdir(parents=True, exist_ok=True)
     os.chdir(PROJECT)
     with (output / ".runner.lock").open("a") as lock:
@@ -100,7 +111,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error(f"A runner is already using {output}. Use a different --output-dir.")
-        run_experiment(args.mode, gpus, output)
+        run_experiment(gpus, settings)
 
 
 if __name__ == "__main__":

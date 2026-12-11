@@ -73,6 +73,16 @@ python run_experiment.py --mode pilot --gpus 0 1
 
 Reports are written under `outputs/afriguard-exp1/reports/<mode>/`. Keep the output directory between runs so the pilot can reuse baseline predictions and interrupted runs can resume from saved predictions or optimizer steps. Use `--gpus 0` to run both checkpoints sequentially on one card, or `--output-dir PATH` for an independent output directory. GPU indices are relative to the GPUs visible to PyTorch. Keep the runner and notebook in separate output directories if you use both at the same time.
 
+#### If smoke produces many invalid labels
+
+Repeat the same small evaluation with a longer generation budget and skip adapter training. Run from the same environment and pass the same `--output-dir` if you set one for the first smoke run. A different token budget gets its own predictions and report.
+
+```bash
+python run_experiment.py --mode smoke --gpus 0 1 --inference-only --max-new-tokens 64
+```
+
+Compare `summary.csv` for invalid counts and `template-check.csv` for replies that hit the token limit before EOS. The files named `*-base-*.csv` contain the generated replies for local inspection. If a longer budget leaves most outputs invalid, inspect whether they are explanations, unexpected label spellings, or empty replies before starting a full baseline.
+
 #### If pip runs out of disk space
 
 Check the free space on the repository, home, and temporary filesystems. A Jupyter server may already ship a CUDA-enabled PyTorch build in its base environment. Check the base interpreter before downloading another copy.
