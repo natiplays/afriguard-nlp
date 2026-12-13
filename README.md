@@ -6,6 +6,18 @@ AfriGuard is an online machine-learning competition at the 8th Workshop on Afric
 
 Rules, data, and standings were checked on **10 December 2026**.
 
+## Running Experiment 2
+
+Use the existing dual-3090 server, data, Python environment, and Experiment 1 output directory. Run the launch script from the updated repository root.
+
+```bash
+bash iter-2/run-server.sh
+```
+
+The command reproduces the pilot's holdout IDs, writes the pilot audit, runs and reloads a one-update smoke checkpoint for each task, and starts full training after both smokes pass. It puts Task A on CUDA 0 and Task B on CUDA 1. The full run compares updates 125, 250 and 458 on the Train holdout and sends the selected checkpoints through the official scorer locally on all 1,200 Dev rows.
+
+See the [Experiment 2 runbook](iter-2/README.md) for resume commands and artifact locations. The [strategy](iter-2/AfriGuard-Experiment-2-Strategy.md) records the leaderboard analysis and later ideas. Experiment 2 covers the controlled full-data baseline only.
+
 ## Running Experiment 1
 
 Clone or pull this repository on the machine that will run the experiment, then follow the data setup from the repository root. The same experiment can run in Jupyter on one GPU or from a terminal on two GPUs.
