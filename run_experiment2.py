@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
-from importlib import metadata
+from importlib import import_module, metadata
 from pathlib import Path
 
 from experiment2_report import (
@@ -52,6 +52,21 @@ def package_versions():
         except metadata.PackageNotFoundError:
             versions[name] = None
     return versions
+
+
+def check_gpu_environment(gpus):
+    for name in ("sqlite3", "torch", "transformers", "peft", "bitsandbytes",
+                 "accelerate", "pandas", "sklearn", "tqdm", "IPython", "numpy"):
+        try:
+            import_module(name)
+        except (ImportError, OSError, RuntimeError) as exc:
+            raise RuntimeError(
+                f"Cannot import {name} using {sys.executable}. "
+                f"Try bash iter-2/run-server.sh --repair-env. Import error: {exc}"
+            ) from exc
+    torch = import_module("torch")
+    if not torch.cuda.is_available() or max(gpus) >= torch.cuda.device_count():
+        raise RuntimeError("Both selected CUDA GPUs must be visible. Run on the dual-3090 server.")
 
 
 def context_for(gpu=None, revision=PINNED_REVISION):
@@ -444,10 +459,10 @@ def main():
     if output == pilot_root or output.is_relative_to(pilot_root) or pilot_root.is_relative_to(output):
         parser.error("Experiment 2 output and Experiment 1 artifacts need separate directory trees.")
     if args.mode != "prepare":
-        import torch
-
-        if not torch.cuda.is_available() or max(args.gpus) >= torch.cuda.device_count():
-            parser.error("Both selected CUDA GPUs must be visible. Run this command on the dual-3090 server.")
+        try:
+            check_gpu_environment(args.gpus)
+        except RuntimeError as exc:
+            parser.error(str(exc))
 
     os.chdir(PROJECT)
     output.mkdir(parents=True, exist_ok=True)

@@ -14,6 +14,14 @@ bash iter-2/run-server.sh
 
 Use a persistent terminal such as tmux if available. Training may take several hours. The script preserves its output in a timestamped `server-*.log` and uses the pilot's Python environment, Hugging Face cache, and Conda library path. Set `AFRIGUARD_STORAGE` before launching if the pilot used a different location.
 
+If the pilot environment is missing experiment packages after a server image change, run:
+
+```bash
+bash iter-2/run-server.sh --repair-env
+```
+
+The repair command checks for two visible GPUs with the existing CUDA-enabled PyTorch, pins that installed PyTorch version for the dependency install, and launches the experiment after installation succeeds. GPU runs check imports before spawning workers.
+
 The default command runs the audit, smoke, and full training in order. To stop after the audit or smoke, pass `--mode prepare` or `--mode smoke`. `--mode full` requires a successful smoke from the same data and recipe. Run the same command after an interruption. Training resumes from the latest saved optimizer state and evaluation reuses completed predictions. Each specialist's immutable step directories at 125, 250, and 458 can be loaded directly by PEFT on the recorded 50Langs revision. The final batch contains three examples.
 
 The experiment uses NF4 double quantization with BF16 compute, AdamW at 1e-4, rank 16, alpha 32, an effective batch of 16, and the pilot's `q_proj`, `v_proj` and `in_proj_qkv` targets. Training and evaluation use the original native template, canonical labels, the quoted prompt format, a 384-token input ceiling and 64-token evaluation cap. Diagnostics compare the quoted request, a plain request without a label cue, and a system-role instruction under both template flags. The selected checkpoint's capped quoted-default replies also receive a 128-token diagnostic.
