@@ -310,12 +310,17 @@ def alternate_messages(ctx, task, variant):
 
 
 def evaluate(ctx, task, model, tok, info, rows, folder, name, variant="quoted",
-             flag="disabled", cap=64, paired_template=False):
-    spec = dict(experiment=RECIPE, task=task, training_id=info["training_id"], weights="nf4",
+             flag="disabled", cap=64, paired_template=False, *, prompt_builder=None,
+             prompt_hash=None, experiment=RECIPE):
+    spec = dict(experiment=experiment, task=task, training_id=info["training_id"], weights="nf4",
                 update=info["updates"], adapter_sha256=info["adapter_sha256"],
                 panel_sha256=ctx["digest"](rows[KEYS].values.tolist()), name=name,
                 template_sha256=ctx["digest"](tok.chat_template), variant=variant, flag=flag, cap=cap,
                 paired_template=paired_template)
+    if prompt_builder is not None:
+        if not prompt_hash:
+            raise ValueError("Custom prompt builders must identify the rendered messages.")
+        spec["prompt_hash"] = prompt_hash
     cache = folder / "cache" / ctx["digest"](spec)
     cache.mkdir(parents=True, exist_ok=True)
     save_json(cache / "config.json", spec)
@@ -323,7 +328,9 @@ def evaluate(ctx, task, model, tok, info, rows, folder, name, variant="quoted",
     conditions = [{"enable_thinking": False}, {}] if paired_template else [options]
     condition_index = int(paired_template and flag == "native_default")
     original = ctx["prompt_messages"]
-    if variant != "quoted":
+    if prompt_builder is not None:
+        ctx["prompt_messages"] = prompt_builder
+    elif variant != "quoted":
         ctx["prompt_messages"] = alternate_messages(ctx, task, variant)
     conn = sqlite3.connect(cache / "predictions.sqlite")
     try:
