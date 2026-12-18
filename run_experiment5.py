@@ -232,10 +232,11 @@ def measured_worker(gpu, arm, output, identity, rows, panels, initial, pinned_to
     save_json(path / "result.json", dict(arm=arm, checkpoints=checkpoints, evaluation=evaluation))
 
 
-def parallel(fn, gpus, output, identity, arms, **settings):
-    with ProcessPoolExecutor(max_workers=2, mp_context=get_context("spawn")) as executor:
+def dispatch(fn, gpus, output, identity, arms, **settings):
+    devices = gpus if len(gpus) == len(ARMS) else gpus * len(ARMS)
+    with ProcessPoolExecutor(max_workers=len(gpus), mp_context=get_context("spawn")) as executor:
         jobs = [executor.submit(fn, gpu, arm, output, identity, arms[arm], **settings)
-                for gpu, arm in zip(gpus, ARMS, strict=True)]
+                for gpu, arm in zip(devices, ARMS, strict=True)]
         return [job.result() for job in jobs]
 
 
@@ -243,12 +244,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("experiment-2", "experiment-3", "experiment-4", "pilot-root", "output-dir"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--gpus", type=int, nargs=2, default=[0, 1])
+    parser.add_argument("--gpus", type=int, nargs="+", default=[0, 1],
+                        help="One CUDA index for sequential arms or two for parallel arms")
     parser.add_argument("--chunk-size", type=int, default=5)
     parser.add_argument("--mode", choices=("audit", "smoke", "all"), default="all")
     args = parser.parse_args()
-    if len(set(args.gpus)) != 2 or min(args.gpus) < 0 or args.chunk_size < 1:
-        parser.error("Pass distinct nonnegative GPU indices and a positive candidate chunk size.")
+    if len(args.gpus) not in (1, 2) or len(set(args.gpus)) != len(args.gpus) or min(args.gpus) < 0:
+        parser.error("Pass one or two distinct nonnegative GPU indices.")
+    if args.chunk_size < 1:
+        parser.error("Pass a positive candidate chunk size.")
     os.chdir(PROJECT)
     exp2, exp3, exp4, pilot, output = (path.expanduser().resolve() for path in (
         args.experiment_2, args.experiment_3, args.experiment_4, args.pilot_root, args.output_dir))
@@ -294,7 +298,10 @@ def main():
         check_gpu_environment(args.gpus)
         if package_versions() != original["versions"]:
             raise ValueError("Use the original Experiment 2 environment package versions.")
-        smoke = parallel(smoke_worker, args.gpus, run / "smoke", identity, arms)
+        placement = args.gpus if len(args.gpus) == len(ARMS) else args.gpus * len(ARMS)
+        print("Experiment 5 GPU assignment " + ", ".join(
+            f"{arm} → cuda:{gpu}" for arm, gpu in zip(ARMS, placement, strict=True)), flush=True)
+        smoke = dispatch(smoke_worker, args.gpus, run / "smoke", identity, arms)
         initial = {record["initial_adapter_sha256"] for record in smoke}
         if len(initial) != 1:
             raise ValueError("The two GPUs initialized different fresh adapter tensors.")
@@ -302,7 +309,7 @@ def main():
         print("Both GPU smoke arms passed the unit-loss, fresh adapter and optimizer resume checks.", flush=True)
         if args.mode == "smoke":
             return
-        parallel(measured_worker, args.gpus, run / "measured", identity, arms,
+        dispatch(measured_worker, args.gpus, run / "measured", identity, arms,
                  panels=panels, initial=next(iter(initial)), pinned_tok=pinned_tok)
         from experiment5_report import report_results
 
