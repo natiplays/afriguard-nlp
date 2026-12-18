@@ -42,12 +42,19 @@ def check_unit_loss(ctx, model, tok, row, spec, params):
         logits = model(input_ids=x, use_cache=False, logits_to_keep=len(target) + 1).logits
         parent = torch.nn.functional.cross_entropy(logits[0, :-1].float(), y) / spec["accumulation"]
         measured = row_loss(torch, logits, y, 1.0, spec["accumulation"])
-    expected = torch.autograd.grad(parent, params, retain_graph=True)
-    actual = torch.autograd.grad(measured, params)
-    if not all(torch.equal(a, b) for a, b in zip(expected, actual, strict=True)):
-        raise ValueError("Unit-weighted gradients differ from Experiment 2.")
     if not torch.equal(parent, measured) or not torch.isfinite(parent):
         raise ValueError("Unit-weighted loss differs from Experiment 2.")
+    reference = torch.autograd.grad(parent, params, retain_graph=True)
+    if not all(torch.isfinite(gradient).all() for gradient in reference) or not any(
+        torch.count_nonzero(gradient) for gradient in reference
+    ):
+        raise ValueError("The quoted reference produced non-finite or all-zero adapter gradients.")
+    # The two paths share the forward graph. Differentiate the difference in
+    # one backward pass so CUDA reduction order cannot perturb two copies of
+    # the gradient after the objective derivatives have already matched.
+    differences = torch.autograd.grad(parent - measured, (logits, *params))
+    if any(torch.count_nonzero(gradient) for gradient in differences):
+        raise ValueError("Unit-weighted gradient differences did not cancel against Experiment 2.")
     return float(parent.detach())
 
 
@@ -124,7 +131,8 @@ def train(ctx, folder, spec, rows, *, stop_at=None, parity=False):
         rng = torch.get_rng_state()
         cuda_rng = torch.cuda.get_rng_state(ctx["device"])
         loss = check_unit_loss(ctx, model, tok, next(rows.itertuples(index=False)), spec, params)
-        save_json(folder / "unit-loss.json", dict(loss=loss, gradients_match=True))
+        save_json(folder / "unit-loss.json", dict(loss=loss, gradients_match=True,
+                                                 check="zero-gradient-of-loss-difference"))
         torch.set_rng_state(rng)
         torch.cuda.set_rng_state(cuda_rng, ctx["device"])
     if state is not None:
